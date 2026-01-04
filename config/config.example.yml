@@ -1,0 +1,139 @@
+# Network Multi-Agent System Configuration
+# Copy to config.yml and customize
+
+# API Settings
+api:
+  host: "0.0.0.0"
+  port: 8000
+  debug: false
+  cors_origins:
+    - "http://localhost:3000"
+    - "http://localhost:8080"
+
+# LLM Provider Configuration
+llm:
+  # Provider: "anthropic" or "openai"
+  provider: "anthropic"
+  model: "claude-sonnet-4-20250514"
+  # API key loaded from ANTHROPIC_API_KEY or OPENAI_API_KEY env var
+  max_tokens: 4096
+  temperature: 0.0
+
+# Agent Configuration
+agents:
+  orchestrator:
+    max_concurrent_requests: 10
+    request_timeout: 300  # seconds
+    
+  topology:
+    discovery_timeout: 60
+    max_hops: 10
+    protocols:
+      - cdp
+      - lldp
+    
+  compliance:
+    enabled_frameworks:
+      - cis
+      - stig
+      - nist
+    auto_remediate: false
+    remediate_severity_threshold: "medium"  # Only auto-remediate low/medium
+    
+  troubleshoot:
+    diagnostic_timeout: 120
+    max_diagnostic_depth: 5
+    
+  change:
+    require_approval: true
+    backup_before_change: true
+    auto_rollback_on_failure: true
+    change_window:
+      enabled: false
+      start: "02:00"
+      end: "06:00"
+      timezone: "UTC"
+
+# Device Connection Settings
+device:
+  default_timeout: 30
+  default_port: 22
+  connection_pool_size: 20
+  retry_attempts: 3
+  retry_delay: 5
+  
+  # Default credentials (override per-device in inventory)
+  # Better to use credential vault in production
+  default_username: "admin"
+  default_password: ""  # Set via DEVICE_DEFAULT_PASSWORD env var
+
+# Inventory Settings
+inventory:
+  path: "./inventory.yml"
+  auto_refresh: true
+  refresh_interval: 3600  # seconds
+  
+# Credential Vault
+credentials:
+  vault_path: "./credentials.vault"
+  # Master password set via VAULT_MASTER_PASSWORD env var
+
+# Event Bus
+events:
+  enabled: true
+  max_history: 10000
+  rules:
+    - name: "interface_flapping"
+      enabled: true
+    - name: "high_cpu"
+      enabled: true
+    - name: "bgp_down"
+      enabled: true
+
+# Logging
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "./logs/network-agents.log"
+  max_size: 10485760  # 10MB
+  backup_count: 5
+
+# Redis (for session/message storage)
+redis:
+  url: "redis://localhost:6379"
+  db: 0
+  password: ""  # Set via REDIS_PASSWORD env var
+
+# Metrics
+metrics:
+  enabled: true
+  port: 9090
+  path: "/metrics"
+
+# Health Checks
+health:
+  enabled: true
+  path: "/health"
+  checks:
+    - name: "redis"
+      enabled: true
+      critical: true
+    - name: "inventory"
+      enabled: true
+      critical: false
+
+# Configuration Templates
+templates:
+  path: "./templates"
+  auto_load: true
+
+# Backups
+backups:
+  path: "./backups"
+  retention_days: 30
+  compress: true
+
+# Containerlab (for testing)
+containerlab:
+  enabled: false
+  lab_dir: "./labs"

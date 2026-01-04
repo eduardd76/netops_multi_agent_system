@@ -1,0 +1,89 @@
+# Network Multi-Agent Test Lab
+# Deploy with: containerlab deploy -t test-lab.clab.yml
+
+name: netops-test-lab
+
+mgmt:
+  network: clab-mgmt
+  ipv4-subnet: 172.20.20.0/24
+
+topology:
+  kinds:
+    ceos:
+      image: ceos:4.28.0F
+    linux:
+      image: alpine:latest
+
+  nodes:
+    # Core Layer
+    core-sw-01:
+      kind: ceos
+      mgmt-ipv4: 172.20.20.10
+      startup-config: configs/core-sw-01.cfg
+      env:
+        INTFTYPE: et
+
+    core-sw-02:
+      kind: ceos
+      mgmt-ipv4: 172.20.20.11
+      startup-config: configs/core-sw-02.cfg
+      env:
+        INTFTYPE: et
+
+    # Distribution Layer
+    dist-sw-01:
+      kind: ceos
+      mgmt-ipv4: 172.20.20.20
+      startup-config: configs/dist-sw-01.cfg
+
+    dist-sw-02:
+      kind: ceos
+      mgmt-ipv4: 172.20.20.21
+      startup-config: configs/dist-sw-02.cfg
+
+    # Access Layer
+    access-sw-01:
+      kind: ceos
+      mgmt-ipv4: 172.20.20.30
+      startup-config: configs/access-sw-01.cfg
+
+    access-sw-02:
+      kind: ceos
+      mgmt-ipv4: 172.20.20.31
+      startup-config: configs/access-sw-02.cfg
+
+    # Simulated Hosts
+    host1:
+      kind: linux
+      mgmt-ipv4: 172.20.20.100
+      exec:
+        - ip addr add 10.1.100.10/24 dev eth1
+        - ip route add default via 10.1.100.1
+
+    host2:
+      kind: linux
+      mgmt-ipv4: 172.20.20.101
+      exec:
+        - ip addr add 10.1.100.20/24 dev eth1
+        - ip route add default via 10.1.100.1
+
+  links:
+    # Core interconnect (MLAG/VPC peer-link)
+    - endpoints: ["core-sw-01:eth1", "core-sw-02:eth1"]
+    - endpoints: ["core-sw-01:eth2", "core-sw-02:eth2"]
+
+    # Core to Distribution
+    - endpoints: ["core-sw-01:eth3", "dist-sw-01:eth1"]
+    - endpoints: ["core-sw-01:eth4", "dist-sw-02:eth1"]
+    - endpoints: ["core-sw-02:eth3", "dist-sw-01:eth2"]
+    - endpoints: ["core-sw-02:eth4", "dist-sw-02:eth2"]
+
+    # Distribution to Access
+    - endpoints: ["dist-sw-01:eth3", "access-sw-01:eth1"]
+    - endpoints: ["dist-sw-01:eth4", "access-sw-02:eth1"]
+    - endpoints: ["dist-sw-02:eth3", "access-sw-01:eth2"]
+    - endpoints: ["dist-sw-02:eth4", "access-sw-02:eth2"]
+
+    # Access to Hosts
+    - endpoints: ["access-sw-01:eth3", "host1:eth1"]
+    - endpoints: ["access-sw-02:eth3", "host2:eth1"]

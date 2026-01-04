@@ -1,0 +1,95 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+scrape_configs:
+  # Network Agents API
+  - job_name: 'network-agents-api'
+    static_configs:
+      - targets: ['api:8000']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Redis (if redis_exporter is deployed)
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis:6379']
+    scrape_interval: 30s
+
+---
+# Alert rules file: /etc/prometheus/rules/alerts.yml
+groups:
+  - name: network-agents
+    rules:
+      # High error rate
+      - alert: HighErrorRate
+        expr: sum(rate(agent_errors_total[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate detected"
+          description: "Error rate is {{ $value }} errors/sec"
+
+      # Agent request duration
+      - alert: SlowAgentRequests
+        expr: histogram_quantile(0.95, sum(rate(agent_request_duration_seconds_bucket[5m])) by (le, agent)) > 30
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slow agent requests"
+          description: "Agent {{ $labels.agent }} p95 latency is {{ $value }}s"
+
+      # Low compliance score
+      - alert: LowComplianceScore
+        expr: compliance_score_percent < 70
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low compliance score"
+          description: "Device {{ $labels.device }} compliance is {{ $value }}%"
+
+      # Critical compliance violation
+      - alert: CriticalComplianceScore
+        expr: compliance_score_percent < 50
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical compliance score"
+          description: "Device {{ $labels.device }} compliance is critically low at {{ $value }}%"
+
+      # Device unreachable
+      - alert: DeviceUnreachable
+        expr: increase(device_operations_total{status="error"}[5m]) > 5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Device operations failing"
+          description: "Multiple failures on device {{ $labels.device }}"
+
+      # High active requests
+      - alert: HighActiveRequests
+        expr: sum(agent_active_requests) > 50
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High number of active requests"
+          description: "{{ $value }} active requests"
